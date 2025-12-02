@@ -15,7 +15,6 @@ using Superdev.Maui.Maps.Extensions;
 using UIKit;
 using Superdev.Maui.Maps.Platforms.Extensions;
 using Superdev.Maui.Maps.Platforms.Utils;
-using Pin = Superdev.Maui.Maps.Controls.Pin;
 
 namespace Superdev.Maui.Maps.Platforms.Handlers
 {
