@@ -17,7 +17,7 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
         {
         }
 
-        public MapPinHandler(IPropertyMapper mapper = null)
+        public MapPinHandler(IPropertyMapper? mapper = null)
             : base(mapper ?? Mapper)
         {
         }
@@ -36,45 +36,34 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
                 return;
             }
 
-            if (pin.Map.TryGetTarget(out var map) && map.Handler is MapHandler mapHandler)
+            if (pin.TryGetMap(out var map) && map.Handler is MapHandler mapHandler)
             {
                 if (pin.MarkerId is not string markerId)
                 {
                     return;
                 }
 
-                var marker = mapHandler.markers.FirstOrDefault(m => m.Id == markerId);
-
-                if (pin.ImageSource is ImageSource imageSource)
+                var marker = mapHandler.markers?.FirstOrDefault(m => m.Id == markerId);
+                if (marker != null)
                 {
-                    var image = MapHandler.ImageCache.GetImage(imageSource, mauiContext);
-                    marker.SetIcon(image);
-                }
-                else
-                {
-                    marker.SetIcon(null);
+                    if (pin.ImageSource is ImageSource imageSource)
+                    {
+                        var image = MapHandler.ImageCache.GetImage(imageSource, mauiContext);
+                        marker.SetIcon(image);
+                    }
+                    else
+                    {
+                        marker.SetIcon(null);
+                    }
                 }
             }
         }
 
         private static void MapIsSelected(MapPinHandler mapPinHandler, Pin pin)
         {
-            if (pin.Map.TryGetTarget(out var map))
+            if (pin.TryGetMap(out var map) && map.Handler is MapHandler mapHandler)
             {
-                map.Handler?.UpdateValue(nameof(Pin.IsSelected));
-            }
-        }
-
-        public override void UpdateValue(string property)
-        {
-            base.UpdateValue(property);
-
-            if (property == Pin.IsSelectedProperty.PropertyName)
-            {
-            }
-            else if (property == Pin.ImageSourceProperty.PropertyName)
-            {
-                //this.UpdateImageSource(this.VirtualView);
+                mapHandler.UpdateValue(nameof(Pin.IsSelected));
             }
         }
     }

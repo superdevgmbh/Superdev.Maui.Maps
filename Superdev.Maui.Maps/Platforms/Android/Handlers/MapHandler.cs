@@ -14,9 +14,10 @@ using Microsoft.Maui.Platform;
 using Microsoft.Maui.Maps;
 using Microsoft.Maui.Maps.Handlers;
 using Superdev.Maui.Maps.Controls;
+using Superdev.Maui.Maps.Extensions;
 using Superdev.Maui.Maps.Platforms.Extensions;
 using Superdev.Maui.Maps.Platforms.Utils;
-using Superdev.Maui.Maps.Utils;
+using Debug = System.Diagnostics.Debug;
 using Exception = System.Exception;
 using IMap = Microsoft.Maui.Maps.IMap;
 using Map = Superdev.Maui.Maps.Controls.Map;
@@ -58,7 +59,7 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
         private MapReadyCallback? mapCallbackHandler;
         private MapSpan? lastMoveToRegion;
         internal List<Marker>? markers;
-        private IList? pins;
+        private IList<Pin>? pins;
         private IList? elements;
         private List<APolyline>? polylines;
         private List<APolygon>? polygons;
@@ -77,7 +78,7 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
         {
         }
 
-        public MapHandler(IPropertyMapper mapper = null, CommandMapper commandMapper = null)
+        public MapHandler(IPropertyMapper? mapper = null, CommandMapper? commandMapper = null)
             : base(mapper ?? Mapper, commandMapper ?? CommandMapper)
         {
         }
@@ -94,7 +95,9 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
         // if we try to access VirtualView while it's not yet been initialized.
         // That's why we jump to ElementHandler.VirtualView to retrieve the Map object.
 
-        public new Map VirtualView => ((ElementHandler)this).VirtualView as Map;
+        public new Map? VirtualView => ((ElementHandler)this).VirtualView as Map;
+
+        public new MapView? PlatformView => ((ElementHandler)this).PlatformView as MapView;
 
         protected override void ConnectHandler(MapView platformView)
         {
@@ -166,7 +169,7 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
             googleMap?.UpdateIsZoomEnabled(map);
         }
 
-        public static void MapMoveToRegion(MapHandler handler, IMap map, object arg)
+        public static void MapMoveToRegion(MapHandler handler, IMap map, object? arg)
         {
             if (arg is MapMoveRequest moveRequest)
             {
@@ -328,6 +331,13 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
 
         public static void MapPins(MapHandler mapHandler, Map map)
         {
+            map.UpdatePinIsSelected();
+            RemoveAllMarkers(mapHandler);
+            mapHandler.AddPins(map.Pins);
+        }
+
+        private static void RemoveAllMarkers(MapHandler mapHandler)
+        {
             if (mapHandler.markers != null)
             {
                 for (var i = 0; i < mapHandler.markers.Count; i++)
@@ -337,8 +347,6 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
 
                 mapHandler.markers = null;
             }
-
-            mapHandler.AddPins((IList)map.Pins);
         }
 
         public static void MapElements(MapHandler handler, IMap map)
@@ -349,34 +357,12 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
 
         private static void MapSelectedItem(MapHandler mapHandler, Map map)
         {
-            Trace.WriteLine("MapSelectedItem");
+            Debug.WriteLine("MapSelectedItem");
 
-            var selectedPins = map.Pins
-                .Where(p => p.IsSelected)
-                .ToArray();
-
-            foreach (var pin in selectedPins)
-            {
-                pin.IsSelected = false;
-            }
-
-            if (map.SelectedItem is object selectedItem)
-            {
-                var selectedPin = selectedItem as Pin;
-                if (selectedPin == null)
-                {
-                    var pins = map.Pins;
-                    selectedPin = pins.SingleOrDefault(p => Equals(p.BindingContext, map.SelectedItem));
-                }
-
-                if (selectedPin != null)
-                {
-                    selectedPin.IsSelected = true;
-                }
-            }
+            map.UpdatePinIsSelected();
         }
 
-        private void OnMapReady(GoogleMap googleMap)
+        private void OnMapReady(GoogleMap? googleMap)
         {
             if (googleMap == null)
             {
@@ -418,15 +404,24 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
 
         internal void UpdateVisibleRegion(LatLng pos)
         {
-            if (this.GoogleMap == null)
+            if (this.GoogleMap is not GoogleMap googleMap)
             {
                 return;
             }
 
-            var mapView = this.PlatformView;
+            if (this.PlatformView is not MapView mapView)
+            {
+                return;
+            }
+
+            if (this.VirtualView is not Map map)
+            {
+                return;
+            }
+
             var width = mapView.Width;
             var height = mapView.Height;
-            var projection = this.GoogleMap.Projection;
+            var projection = googleMap.Projection;
             var ul = projection.FromScreenLocation(new APoint(0, 0));
             var ur = projection.FromScreenLocation(new APoint(width, 0));
             var ll = projection.FromScreenLocation(new APoint(0, height));
@@ -434,7 +429,6 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
             var latitudeDegrees = Math.Max(Math.Abs(ul.Latitude - lr.Latitude), Math.Abs(ur.Latitude - ll.Latitude));
             var longitudeDegrees = Math.Max(Math.Abs(ul.Longitude - lr.Longitude), Math.Abs(ur.Longitude - ll.Longitude));
 
-            var map = this.VirtualView;
             var visibleRegion = new MapSpan(new Location(pos.Latitude, pos.Longitude), latitudeDegrees, longitudeDegrees);
             map.SetVisibleRegion(visibleRegion);
         }
@@ -473,24 +467,31 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
         private void MoveToRegion(MapSpan mapSpan, bool animated)
         {
             this.lastMoveToRegion = mapSpan;
-            if (this.GoogleMap == null)
+
+            if (this.GoogleMap is not GoogleMap googleMap)
             {
                 return;
             }
 
-            var ne = new LatLng(mapSpan.Center.Latitude + mapSpan.LatitudeDegrees / 2, mapSpan.Center.Longitude + mapSpan.LongitudeDegrees / 2);
-            var sw = new LatLng(mapSpan.Center.Latitude - mapSpan.LatitudeDegrees / 2, mapSpan.Center.Longitude - mapSpan.LongitudeDegrees / 2);
+            var centerLocation = mapSpan.Center;
+            if (centerLocation.IsUnknown())
+            {
+                return;
+            }
+
+            var ne = new LatLng(centerLocation.Latitude + mapSpan.LatitudeDegrees / 2, centerLocation.Longitude + mapSpan.LongitudeDegrees / 2);
+            var sw = new LatLng(centerLocation.Latitude - mapSpan.LatitudeDegrees / 2, centerLocation.Longitude - mapSpan.LongitudeDegrees / 2);
             var cameraUpdate = CameraUpdateFactory.NewLatLngBounds(new LatLngBounds(sw, ne), 0);
 
             try
             {
                 if (animated)
                 {
-                    this.GoogleMap.AnimateCamera(cameraUpdate);
+                    googleMap.AnimateCamera(cameraUpdate);
                 }
                 else
                 {
-                    this.GoogleMap.MoveCamera(cameraUpdate);
+                    googleMap.MoveCamera(cameraUpdate);
                 }
             }
             catch (IllegalStateException exc)
@@ -501,7 +502,10 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
 
         private void OnMarkerClick(object? sender, GoogleMap.MarkerClickEventArgs e)
         {
-            var map = this.VirtualView;
+            if (this.VirtualView is not Map map)
+            {
+                return;
+            }
 
             if (map.IsReadonly)
             {
@@ -514,18 +518,11 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
                 return;
             }
 
-            var selectedPins = map.Pins
-                .Where(p => p.IsSelected);
-
-            foreach (var pin in selectedPins)
-            {
-                pin.IsSelected = false;
-            }
+            map.DeselectSelectedPins();
 
             selectedPin.IsSelected = true;
 
-            var selectedItem = map.Pins.FirstOrDefault(p => Equals(p, selectedPin))?.BindingContext;
-            map.SelectedItem = selectedItem ?? selectedPin;
+            map.SelectedItem = selectedPin.BindingContext ?? selectedPin;
 
             // Setting e.Handled = true will prevent the info window from being presented
             // SendMarkerClick returns the value of PinClickedEventArgs.HideInfoWindow
@@ -547,8 +544,12 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
 
         private void OnInfoWindowClick(object? sender, GoogleMap.InfoWindowClickEventArgs e)
         {
+            if (this.VirtualView is not Map map)
+            {
+                return;
+            }
+
             var marker = e.Marker;
-            var map = this.VirtualView;
             var pin = map.GetPinForMarker(marker);
 
             if (pin == null)
@@ -566,34 +567,53 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
             }
         }
 
-        private void OnMapClick(object sender, GoogleMap.MapClickEventArgs e)
+        private void OnMapClick(object? sender, GoogleMap.MapClickEventArgs e)
         {
-            IMap map = this.VirtualView;
-            map.Clicked(new Location(e.Point.Latitude, e.Point.Longitude));
-        }
-
-        private void AddPins(IList pins)
-        {
-            var stopwatch = Stopwatch.StartNew();
-            this.pins = pins;
-
-            if (this.GoogleMap is not GoogleMap googleMap ||
-                this.MauiContext is not IMauiContext mauiContext)
+            if (this.VirtualView is not IMap map)
             {
-                // Mapper could be called before we have a Map ready
                 return;
             }
 
+            map.Clicked(new Location(e.Point.Latitude, e.Point.Longitude));
+        }
+
+        private void AddPins(IList<Pin> pins)
+        {
+            this.pins = pins;
+
+            if (this.GoogleMap is not GoogleMap googleMap)
+            {
+                // Mapper could be called before we have the GoogleMap ready
+                return;
+            }
+
+            if (this.MauiContext is not IMauiContext mauiContext)
+            {
+                return;
+            }
+
+            var stopwatch = Stopwatch.StartNew();
             this.markers ??= new List<Marker>();
 
-            foreach (var pin in pins.Cast<IMapPin>())
+            var pinsWithLocation = pins
+                .Where(p => !p.Location.IsUnknown())
+                .ToArray();
+
+            if (pins.Count - pinsWithLocation.Length is var pinsWithUnknownLocation and > 0)
+            {
+                var suffix = (pinsWithUnknownLocation > 1 ? "s" : "");
+                Trace.WriteLine($"AddPins: {pinsWithUnknownLocation} pin{suffix} could not be added " +
+                                $"due to invalid location{suffix}.");
+            }
+
+            foreach (var pin in pinsWithLocation)
             {
                 var pinHandler = pin.ToHandler(mauiContext);
                 if (pinHandler is IMapPinHandler mapPinHandler)
                 {
                     var markerOptions = mapPinHandler.PlatformView;
 
-                    if (pin is Pin { ImageSource: ImageSource imageSource })
+                    if (pin.ImageSource is ImageSource imageSource)
                     {
                         try
                         {
@@ -663,7 +683,12 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
         {
             this.elements = mapElements;
 
-            if (this.GoogleMap == null || this.MauiContext == null)
+            if (this.GoogleMap is not GoogleMap googleMap)
+            {
+                return;
+            }
+
+            if (this.MauiContext is not IMauiContext mauiContext)
             {
                 return;
             }
@@ -674,40 +699,30 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
                 {
                     if (element is IFilledMapElement)
                     {
-                        this.AddPolygon(geoPath);
+                        this.AddPolygon(mauiContext, googleMap, geoPath);
                     }
                     else
                     {
-                        this.AddPolyline(geoPath);
+                        this.AddPolyline(mauiContext, googleMap, geoPath);
                     }
                 }
 
                 if (element is ICircleMapElement circle)
                 {
-                    this.AddCircle(circle);
+                    this.AddCircle(mauiContext, googleMap, circle);
                 }
             }
 
             this.elements = null;
         }
 
-        private void AddPolyline(IGeoPathMapElement polyline)
+        private void AddPolyline(IMauiContext mauiContext, GoogleMap googleMap, IGeoPathMapElement polyline)
         {
-            var map = this.GoogleMap;
-            if (map == null)
-            {
-                return;
-            }
+            this.polylines ??= new List<APolyline>();
 
-            if (this.polylines == null)
+            if (polyline.ToHandler(mauiContext)?.PlatformView is PolylineOptions options)
             {
-                this.polylines = new List<APolyline>();
-            }
-
-            var options = polyline.ToHandler(this.MauiContext!)?.PlatformView as PolylineOptions;
-            if (options != null)
-            {
-                var nativePolyline = map.AddPolyline(options);
+                var nativePolyline = googleMap.AddPolyline(options);
 
                 polyline.MapElementId = nativePolyline.Id;
 
@@ -715,59 +730,40 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
             }
         }
 
-        private void AddPolygon(IGeoPathMapElement polygon)
+        private void AddPolygon(IMauiContext mauiContext, GoogleMap googleMap, IGeoPathMapElement polygon)
         {
-            var map = this.GoogleMap;
-            if (map == null)
-            {
-                return;
-            }
+            this.polygons ??= new List<APolygon>();
 
-            if (this.polygons == null)
-            {
-                this.polygons = new List<APolygon>();
-            }
-
-            var options = polygon.ToHandler(this.MauiContext!)?.PlatformView as PolygonOptions;
+            var options = polygon.ToHandler(mauiContext)?.PlatformView as PolygonOptions;
             if (options is null)
             {
-                throw new System.Exception("PolygonOptions is null");
+                throw new Exception("PolygonOptions is null");
             }
 
-            var nativePolygon = map.AddPolygon(options);
+            var nativePolygon = googleMap.AddPolygon(options);
 
             polygon.MapElementId = nativePolygon.Id;
 
             this.polygons.Add(nativePolygon);
         }
 
-        private void AddCircle(ICircleMapElement circle)
+        private void AddCircle(IMauiContext mauiContext, GoogleMap googleMap, ICircleMapElement circle)
         {
-            var map = this.GoogleMap;
-            if (map == null)
+            this.circles ??= new List<ACircle>();
+
+            if (circle.ToHandler(mauiContext)?.PlatformView is not CircleOptions options)
             {
-                return;
+                throw new Exception("CircleOptions is null");
             }
 
-            if (this.circles == null)
-            {
-                this.circles = new List<ACircle>();
-            }
-
-            var options = circle.ToHandler(this.MauiContext!)?.PlatformView as CircleOptions;
-            if (options is null)
-            {
-                throw new System.Exception("CircleOptions is null");
-            }
-
-            var nativeCircle = map.AddCircle(options);
+            var nativeCircle = googleMap.AddCircle(options);
 
             circle.MapElementId = nativeCircle.Id;
 
             this.circles.Add(nativeCircle);
         }
 
-        public static void MapUpdateMapElement(MapHandler handler, Map map, object arg)
+        public static void MapUpdateMapElement(MapHandler handler, Map map, object? arg)
         {
             if (arg is not MapElementHandlerUpdate args)
             {

@@ -21,9 +21,8 @@ namespace MapsDemoApp.ViewModels
             IDialogService dialogService,
             IGeolocation geolocation,
             IParkingLotService parkingLotService,
-            IPreferences preferences,
-            IToastService toastService)
-            : base(logger, dialogService, geolocation, parkingLotService, preferences, toastService)
+            IPreferences preferences)
+            : base(logger, dialogService, geolocation, parkingLotService, preferences)
         {
         }
     }
@@ -38,7 +37,6 @@ namespace MapsDemoApp.ViewModels
         private readonly IGeolocation geolocation;
         private readonly IParkingLotService parkingLotService;
         private readonly IPreferences preferences;
-        private readonly IToastService toastService;
 
         private bool isShowingUser;
         private bool isTrafficEnabled;
@@ -47,43 +45,43 @@ namespace MapsDemoApp.ViewModels
         private bool isTiltEnabled = true;
         private bool isZoomEnabled = true;
         private bool isReadonly;
+        private bool deselectSelectedItemOnMapClick;
         private Distance zoomLevel;
-        private MapSpan visibleRegion;
+        private MapSpan? visibleRegion;
 
-        private IAsyncRelayCommand getCurrentPositionCommand;
-        private IRelayCommand addPinCommand;
-        private IRelayCommand removePinCommand;
-        private IRelayCommand clearAllPinsCommand;
-        private IRelayCommand<ToggledEventArgs> isShowingUserToggledCommand;
-        private Location currentPosition;
-        private IAsyncRelayCommand appearingCommand;
-        private ObservableCollection<ParkingLotViewModel> parkingLots;
-        private ParkingLotViewModel selectedParkingLot;
+        private IAsyncRelayCommand? getCurrentPositionCommand;
+        private IRelayCommand? addPinCommand;
+        private IRelayCommand? removePinCommand;
+        private IRelayCommand? clearAllPinsCommand;
+        private IRelayCommand<ToggledEventArgs>? isShowingUserToggledCommand;
+        private Location? currentPosition;
+        private IAsyncRelayCommand? appearingCommand;
+        private ObservableCollection<ParkingLotViewModel> parkingLots = new ObservableCollection<ParkingLotViewModel>();
+        private ParkingLotViewModel? selectedParkingLot;
         private ObservableCollection<MapElement> mapElements = new ObservableCollection<MapElement>();
-        private IRelayCommand addPolygonsCommand;
-        private IRelayCommand addCirclesCommand;
-        private IRelayCommand clearMapElementsCommand;
-        private IRelayCommand addPolylinesCommand;
-        private IAsyncRelayCommand loadPinsCommand;
+        private IRelayCommand? addPolygonsCommand;
+        private IRelayCommand? addCirclesCommand;
+        private IRelayCommand? clearMapElementsCommand;
+        private IRelayCommand? addPolylinesCommand;
+        private IAsyncRelayCommand? loadPinsCommand;
         private MapType mapType;
-        private MapType[] mapTypes;
-        private LocationViewModel[] locations;
-        private LocationViewModel selectedLocation;
+        private MapType[] mapTypes = Array.Empty<MapType>();
+        private LocationViewModel[] locations = Array.Empty<LocationViewModel>();
+        private LocationViewModel? selectedLocation;
+        private IRelayCommand<MapClickedEventArgs>? mapClickedCommand;
 
         public MapDemoViewModel(
             ILogger<MapDemoViewModel> logger,
             IDialogService dialogService,
             IGeolocation geolocation,
             IParkingLotService parkingLotService,
-            IPreferences preferences,
-            IToastService toastService)
+            IPreferences preferences)
         {
             this.logger = logger;
             this.dialogService = dialogService;
             this.geolocation = geolocation;
             this.parkingLotService = parkingLotService;
             this.preferences = preferences;
-            this.toastService = toastService;
         }
 
         public IAsyncRelayCommand AppearingCommand
@@ -113,19 +111,20 @@ namespace MapsDemoApp.ViewModels
                     new LocationViewModel(new Location(48.8534951d, 2.3483915d), "Paris"),
                     new LocationViewModel(new Location(-33.8698439d, 151.2082848d), "Sydney"),
                     new LocationViewModel(new Location(20.8029568d, -156.3106833d), "Maui"),
-                }
-                .OrderBy(l => l.Name)
-                .ToArray();
+                    new LocationViewModel(new Location(double.NaN, double.NaN), "Location(double.NaN, double.NaN)"),
+                };
 
                 await this.LoadPinsAsync();
 
+                this.SelectedParkingLot = this.ParkingLots.SingleOrDefault(p => p.Name == "Cham");
+
                 var parkingLocations = this.ParkingLots.Select(p => p.Location).ToArray();
-                var centerLocation = parkingLocations.GetCenterLocation();
+                var centerLocation = parkingLocations!.GetCenterLocation();
                 this.CurrentPosition = centerLocation != null ? centerLocation : Map.DefaultCenter;
 
-                var zoomLevel = parkingLocations.CalculateDistance() is Distance d
-                    ? Distance.FromKilometers(d.Kilometers * 0.5d)
-                    : Distance.FromKilometers(300);
+                var zoomLevel = parkingLocations!.CalculateDistance() is Distance d
+                    ? Distance.FromKilometers(d.Kilometers / 2d)
+                    : Distance.FromKilometers(300d);
 
                 this.ZoomLevel = zoomLevel;
 
@@ -145,7 +144,7 @@ namespace MapsDemoApp.ViewModels
             private set => this.SetProperty(ref this.parkingLots, value);
         }
 
-        public ParkingLotViewModel SelectedParkingLot
+        public ParkingLotViewModel? SelectedParkingLot
         {
             get => this.selectedParkingLot;
             set => this.SetProperty(ref this.selectedParkingLot, value);
@@ -155,6 +154,12 @@ namespace MapsDemoApp.ViewModels
         {
             get => this.isReadonly;
             set => this.SetProperty(ref this.isReadonly, value);
+        }
+
+        public bool DeselectSelectedItemOnMapClick
+        {
+            get => this.deselectSelectedItemOnMapClick;
+            set => this.SetProperty(ref this.deselectSelectedItemOnMapClick, value);
         }
 
         public bool IsShowingUser
@@ -195,7 +200,7 @@ namespace MapsDemoApp.ViewModels
 
         public IRelayCommand<ToggledEventArgs> IsShowingUserToggledCommand
         {
-            get => this.isShowingUserToggledCommand ??= new RelayCommand<ToggledEventArgs>(this.IsShowingUserToggled);
+            get => this.isShowingUserToggledCommand ??= new RelayCommand<ToggledEventArgs>(this.IsShowingUserToggled!);
         }
 
         private void IsShowingUserToggled(ToggledEventArgs eventArgs)
@@ -217,7 +222,7 @@ namespace MapsDemoApp.ViewModels
             }
         }
 
-        public MapSpan VisibleRegion
+        public MapSpan? VisibleRegion
         {
             get => this.visibleRegion;
             set => this.SetProperty(ref this.visibleRegion, value);
@@ -247,19 +252,22 @@ namespace MapsDemoApp.ViewModels
             private set => this.SetProperty(ref this.locations, value);
         }
 
-        public LocationViewModel SelectedLocation
+        public LocationViewModel? SelectedLocation
         {
             get => this.selectedLocation;
             set
             {
                 if (this.SetProperty(ref this.selectedLocation, value))
                 {
-                    this.VisibleRegion = MapSpan.FromCenterAndRadius(value.Location, Distance.FromKilometers(300));
+                    if (value != null)
+                    {
+                        this.VisibleRegion = MapSpan.FromCenterAndRadius(value.Location, Distance.FromKilometers(300));
+                    }
                 }
             }
         }
 
-        public Location CurrentPosition
+        public Location? CurrentPosition
         {
             get => this.currentPosition;
             private set => this.SetProperty(ref this.currentPosition, value);
@@ -304,7 +312,7 @@ namespace MapsDemoApp.ViewModels
                 var parkingLots = await this.parkingLotService.GetAllAsync();
 
                 var parkingLotViewModels = parkingLots
-                    .Select(p => new ParkingLotViewModel(this.toastService, p.Name, p.Location))
+                    .Select(p => new ParkingLotViewModel(p.Name, p.Location))
                     .OrderBy(p => p.Name)
                     .ToObservableCollection();
 
@@ -324,7 +332,6 @@ namespace MapsDemoApp.ViewModels
         private void AddPin()
         {
             var parkingLotViewModel = new ParkingLotViewModel(
-                this.toastService,
                 "Test",
                 new Location(latitude: 46.7985624, longitude: 8.47552828101288));
 
@@ -338,8 +345,11 @@ namespace MapsDemoApp.ViewModels
 
         private void RemovePin()
         {
-            var parkingLotViewModels = this.ParkingLots.FirstOrDefault(p => p.Name == "Test");
-            this.ParkingLots.Remove(parkingLotViewModels);
+            var parkingLotViewModels = this.ParkingLots.Where(p => p.Name == "Test");
+            foreach (var parkingLotViewModel in parkingLotViewModels)
+            {
+                this.ParkingLots.Remove(parkingLotViewModel);
+            }
         }
 
         public IRelayCommand ClearAllPinsCommand
@@ -393,6 +403,17 @@ namespace MapsDemoApp.ViewModels
         private void ClearMapElements()
         {
             this.MapElements.Clear();
+        }
+
+
+        public IRelayCommand MapClickedCommand
+        {
+            get => this.mapClickedCommand ??= new RelayCommand<MapClickedEventArgs>(this.MapClicked!);
+        }
+
+        private void MapClicked(MapClickedEventArgs e)
+        {
+            this.logger.LogDebug($"MapClicked: Latitude={e.Location.Latitude}, Longitude={e.Location.Longitude}");
         }
     }
 }
