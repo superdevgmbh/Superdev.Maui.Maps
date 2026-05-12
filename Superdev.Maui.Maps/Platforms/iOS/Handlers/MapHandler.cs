@@ -154,7 +154,7 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
                 annotationView = mapView.DequeueReusableAnnotation(ImagePinId) ?? new MKAnnotationView(annotation, ImagePinId);
                 annotationView.Image = customAnnotation.Image;
                 annotationView.CanShowCallout = true;
-                annotationView.AnchorPoint = customAnnotation.Pin.Anchor;
+                annotationView.Layer.AnchorPoint = customAnnotation.Pin.Anchor;
             }
 
             return annotationView;
