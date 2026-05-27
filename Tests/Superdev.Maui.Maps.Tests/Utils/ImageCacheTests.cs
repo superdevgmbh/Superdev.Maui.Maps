@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using Superdev.Maui.Maps.Utils;
 using Xunit;

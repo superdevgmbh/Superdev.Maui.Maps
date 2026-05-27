@@ -1,7 +1,7 @@
 using System.Collections.Specialized;
+using AwesomeAssertions;
 using Superdev.Maui.Maps.Utils;
 using Xunit;
-using FluentAssertions;
 
 namespace Superdev.Maui.Maps.Tests.Utils
 {

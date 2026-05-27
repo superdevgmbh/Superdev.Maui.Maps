@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Maui.Maps;
 using Superdev.Maui.Maps.Extensions;
 using Superdev.Maui.Maps.Tests.TestData;
