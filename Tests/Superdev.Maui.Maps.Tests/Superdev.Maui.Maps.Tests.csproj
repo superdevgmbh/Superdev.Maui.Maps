@@ -1,25 +1,26 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFramework>net9.0</TargetFramework>
-		<ImplicitUsings>enable</ImplicitUsings>
-		<Nullable>enable</Nullable>
+		<TargetFramework>net10.0</TargetFramework>
+
 		<IsPackable>false</IsPackable>
 		<IsTestProject>true</IsTestProject>
+		<Configurations>Debug;Release</Configurations>
+		<Platforms>AnyCPU;Simulator;Device</Platforms>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<PackageReference Include="AwesomeAssertions" Version="9.4.0" />
-		<PackageReference Include="coverlet.msbuild" Version="6.0.4">
+		<PackageReference Include="coverlet.msbuild" Version="10.0.1">
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
-		<PackageReference Include="Moq" Version="4.18.4" />
-		<PackageReference Include="Moq.AutoMock" Version="3.5.0" />
-		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
-		<PackageReference Include="ObjectDumper.NET" Version="4.3.2" />
-		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="9.0.7" />
-		<PackageReference Include="ResourceLoader" Version="3.3.3-pre" />
+		<PackageReference Include="Moq" Version="4.20.72" />
+		<PackageReference Include="Moq.AutoMock" Version="4.0.2" />
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.8.1" />
+		<PackageReference Include="ObjectDumper.NET" Version="4.4.13-pre" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+		<PackageReference Include="ResourceLoader" Version="3.4.5-pre" />
 		<PackageReference Include="xunit" Version="2.9.3" />
 		<PackageReference Include="xunit.runner.visualstudio" Version="3.1.2">
 			<PrivateAssets>all</PrivateAssets>

@@ -1,3 +1,6 @@
+1.2
+- Add support for target framework net10.0.
+
 1.1
 - Enable nullability of reference types.
 - Add extension methods: GetCenterLocation, CalculateDistance and GetVisibleRegion from a list of locations.
