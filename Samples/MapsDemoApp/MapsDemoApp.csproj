@@ -98,7 +98,6 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Maui" Version="14.2.0" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="HttpClient.Caching" Version="1.6.6" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <PackageReference Include="Microsoft.Maui.Controls.Compatibility" Version="$(MauiVersion)" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.10" />
