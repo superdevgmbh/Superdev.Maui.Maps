@@ -6,8 +6,8 @@ using Microsoft.Maui.Maps;
 using Microsoft.Maui.Maps.Handlers;
 using Microsoft.Maui.Platform;
 using Superdev.Maui.Maps.Controls;
+using Superdev.Maui.Maps.Extensions;
 using Superdev.Maui.Maps.Platforms.Extensions;
-using Superdev.Maui.Maps.Platforms.Utils;
 using UIKit;
 using IMap = Microsoft.Maui.Maps.IMap;
 using Map = Superdev.Maui.Maps.Controls.Map;
@@ -17,21 +17,21 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
     public class MapView : UIView
     {
         private readonly WeakReference<MapHandler> handlerRef;
-        private MauiMKMapView mapView;
+        private MauiMKMapView? mapView;
         private bool fullyRendered;
         private bool disposed;
-        private UITapGestureRecognizer mapClickedGestureRecognizer;
+        private UITapGestureRecognizer? mapClickedGestureRecognizer;
 
         public MapView(MapHandler mapHandler)
         {
             this.handlerRef = new WeakReference<MapHandler>(mapHandler);
         }
 
-        public MKMapView CreateMap()
+        public void CreateMap()
         {
             if (this.disposed)
             {
-                return null;
+                return;
             }
 
             if (this.mapView is null)
@@ -40,11 +40,9 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
                 this.mapView.AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight;
                 this.AddSubview(this.mapView);
             }
-
-            return this.mapView;
         }
 
-        public MauiMKMapView Map => this.mapView;
+        public MauiMKMapView? Map => this.mapView;
 
         public override void MovedToWindow()
         {
@@ -61,7 +59,7 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
 
         protected virtual MKOverlayRenderer GetViewForOverlayDelegate(MKMapView mapview, IMKOverlay overlay)
         {
-            MKOverlayRenderer overlayRenderer = null;
+            MKOverlayRenderer? overlayRenderer = null;
             switch (overlay)
             {
                 case MKPolyline polyline:
@@ -72,8 +70,6 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
                     break;
                 case MKCircle circle:
                     overlayRenderer = this.GetMapElement<MKCircleRenderer>(circle);
-                    break;
-                default:
                     break;
             }
 
@@ -88,23 +84,35 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
 
         internal void RemoveAllAnnotations()
         {
-            if (this.Map.Annotations?.Length > 0)
+            if (this.Map?.Annotations.Length > 0)
             {
                 this.Map.RemoveAnnotations(this.Map.Annotations);
             }
         }
 
-        internal void AddPins(IList pins)
+        internal void AddPins(IList<Pin> pins)
         {
             var stopwatch = Stopwatch.StartNew();
 
-            this.handlerRef.TryGetTarget(out var handler);
-            if (handler?.MauiContext is not IMauiContext mauiContext)
+            if (!this.handlerRef.TryGetTarget(out var handler) ||
+                handler.MauiContext is not IMauiContext mauiContext ||
+                this.Map is not MauiMKMapView mkMapView)
             {
                 return;
             }
 
-            foreach (Pin pin in pins)
+            var pinsWithLocation = pins
+                .Where(p => !p.Location.IsUnknown())
+                .ToArray();
+
+            if (pins.Count - pinsWithLocation.Length is var pinsWithUnknownLocation and > 0)
+            {
+                var suffix = pinsWithUnknownLocation > 1 ? "s" : "";
+                Trace.WriteLine($"AddPins: {pinsWithUnknownLocation} pin{suffix} could not be added " +
+                                $"due to invalid location{suffix}.");
+            }
+
+            foreach (var pin in pinsWithLocation)
             {
                 if (pin.ToHandler(mauiContext) is IMapPinHandler mapPinHandler)
                 {
@@ -126,7 +134,7 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
                     }
 
                     pin.MarkerId = annotation;
-                    this.Map.AddAnnotation(annotation);
+                    mkMapView.AddAnnotation(annotation);
                 }
             }
 
@@ -135,7 +143,12 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
 
         internal void ClearMapElements()
         {
-            var overlays = this.Map.Overlays;
+            if (this.Map is not MauiMKMapView mkMapView)
+            {
+                return;
+            }
+
+            var overlays = mkMapView.Overlays;
 
             if (overlays == null)
             {
@@ -144,15 +157,20 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
 
             foreach (var overlay in overlays)
             {
-                this.Map.RemoveOverlay(overlay);
+                mkMapView.RemoveOverlay(overlay);
             }
         }
 
         internal void AddElements(IEnumerable elements)
         {
+            if (this.Map is not MauiMKMapView mapView)
+            {
+                return;
+            }
+
             foreach (IMapElement element in elements)
             {
-                IMKOverlay overlay = null;
+                IMKOverlay? overlay = null;
                 switch (element)
                 {
                     case IGeoPathMapElement geoPathElement:
@@ -180,25 +198,35 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
                 if (overlay != null)
                 {
                     element.MapElementId = overlay;
-                    this.Map.AddOverlay(overlay);
+                    mapView.AddOverlay(overlay);
                 }
             }
         }
 
         internal void RemoveElements(IList elements)
         {
+            if (this.Map is not MauiMKMapView mapView)
+            {
+                return;
+            }
+
             foreach (IMapElement element in elements)
             {
                 if (element.MapElementId is IMKOverlay overlay)
                 {
-                    this.Map.RemoveOverlay(overlay);
+                    mapView.RemoveOverlay(overlay);
                 }
             }
         }
 
         private void Startup()
         {
-            var mapDelegate = this.Map.Delegate;
+            if (this.Map is not MauiMKMapView mapView)
+            {
+                return;
+            }
+
+            var mapDelegate = mapView.Delegate;
             mapDelegate.RendererForOverlayDelegate += this.GetViewForOverlayDelegate;
             mapDelegate.RegionDidChangeAnimatedDelegate += this.OnRegionDidChangeAnimated;
             mapDelegate.DidFinishRenderingMapDelegate += this.OnDidFinishRenderingMap;
@@ -219,19 +247,30 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
                 this.mapClickedGestureRecognizer = null;
             }
 
-            var mapDelegate = this.Map.Delegate;
-            mapDelegate.RendererForOverlayDelegate -= this.GetViewForOverlayDelegate;
-            mapDelegate.RegionDidChangeAnimatedDelegate -= this.OnRegionDidChangeAnimated;
-            mapDelegate.DidFinishRenderingMapDelegate -= this.OnDidFinishRenderingMap;
-            mapDelegate.DidSelectAnnotationViewDelegate -= this.OnAnnotationViewSelected;
+            if (this.Map is MauiMKMapView mkMapView)
+            {
+                var mapDelegate = mkMapView.Delegate;
+                mapDelegate.RendererForOverlayDelegate -= this.GetViewForOverlayDelegate;
+                mapDelegate.RegionDidChangeAnimatedDelegate -= this.OnRegionDidChangeAnimated;
+                mapDelegate.DidFinishRenderingMapDelegate -= this.OnDidFinishRenderingMap;
+                mapDelegate.DidSelectAnnotationViewDelegate -= this.OnAnnotationViewSelected;
+            }
         }
 
         private void OnAnnotationViewSelected(MKMapView mapView, MKAnnotationView annotationView)
         {
-            this.handlerRef.TryGetTarget(out var handler);
-            var map = handler?.VirtualView!;
+            if (!this.handlerRef.TryGetTarget(out var handler) ||
+                handler.VirtualView is not Map map)
+            {
+                return;
+            }
 
-            var annotation = annotationView.Annotation!;
+            var annotation = annotationView.Annotation;
+            if (annotation == null)
+            {
+                return;
+            }
+
             var pin = map.GetPinForAnnotation(annotation);
             if (pin == null)
             {
@@ -244,7 +283,7 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
 
             if (sendMarkerClickHandled)
             {
-                this.Map.DeselectAnnotation(annotation, false);
+                mapView.DeselectAnnotation(annotation, false);
             }
         }
 
@@ -267,12 +306,20 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
             }
         }
 
-        private T GetMapElement<T>(IMKOverlay mkPolyline) where T : MKOverlayRenderer
+        private T? GetMapElement<T>(IMKOverlay mkPolyline) where T : MKOverlayRenderer
         {
-            this.handlerRef.TryGetTarget(out var handler);
-            IMap map = handler?.VirtualView;
-            IMapElement mapElement = default!;
-            for (var i = 0; i < map?.Elements.Count; i++)
+            if (!this.handlerRef.TryGetTarget(out var handler))
+            {
+                return null;
+            }
+
+            if (handler.VirtualView is not IMap map)
+            {
+                return null;
+            }
+
+            IMapElement? mapElement = null;
+            for (var i = 0; i < map.Elements.Count; i++)
             {
                 var element = map.Elements[i];
                 if (ReferenceEquals(element.MapElementId, mkPolyline))
@@ -299,18 +346,19 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
 
         private static void OnMapClicked(UITapGestureRecognizer recognizer)
         {
-            if (recognizer.View is not MapView mapView)
+            if (recognizer.View is not MapView mapView ||
+                mapView.Map is not MauiMKMapView mkMapView)
             {
                 return;
             }
 
             var tapPoint = recognizer.LocationInView(mapView);
-            var tapGPS = mapView.Map.ConvertPoint(tapPoint, mapView);
+            var tapGPS = mkMapView.ConvertPoint(tapPoint, mapView);
 
-            if (mapView.handlerRef.TryGetTarget(out var handler))
+            if (mapView.handlerRef.TryGetTarget(out var handler) &&
+                handler.VirtualView is IMap map)
             {
-                IMap map = handler?.VirtualView;
-                map?.Clicked(new Location(tapGPS.Latitude, tapGPS.Longitude));
+                map.Clicked(new Location(tapGPS.Latitude, tapGPS.Longitude));
             }
         }
 
@@ -344,6 +392,8 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
 
     public class MauiMKMapView : MKMapView
     {
+        private bool isReadonly;
+
         public MauiMKMapView()
         {
             this.Delegate = new MapViewDelegateImpl();
@@ -353,6 +403,25 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
         {
             get => (MapViewDelegateImpl)base.Delegate;
             init => base.Delegate = value;
+        }
+
+        public bool IsReadonly
+        {
+            get => this.isReadonly;
+            set
+            {
+                this.isReadonly = value;
+                var annotationViewEnabled = !value;
+
+                foreach (var annotation in this.Annotations)
+                {
+                    var annotationView = this.ViewForAnnotation(annotation);
+                    if (annotationView != null)
+                    {
+                        annotationView.Enabled = annotationViewEnabled;
+                    }
+                }
+            }
         }
     }
 }

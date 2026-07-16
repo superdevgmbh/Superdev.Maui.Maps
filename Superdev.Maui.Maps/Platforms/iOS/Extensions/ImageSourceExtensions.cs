@@ -5,9 +5,9 @@ namespace Superdev.Maui.Maps.Platforms.Extensions
 {
     internal static class ImageSourceExtensions
     {
-        internal static UIImage LoadImage(this ImageSource imageSource, IMauiContext mauiContext)
+        internal static UIImage? LoadImage(this ImageSource imageSource, IMauiContext mauiContext)
         {
-            UIImage image = null;
+            UIImage? image = null;
 
             imageSource.LoadImage(mauiContext, result =>
             {
