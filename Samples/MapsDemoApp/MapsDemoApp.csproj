@@ -1,14 +1,12 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net9.0-android;net9.0-ios18.0</TargetFrameworks>
+    <TargetFrameworks>net10.0-android;net10.0-ios</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <RootNamespace>MapsDemoApp</RootNamespace>
     <UseMaui>true</UseMaui>
-    <MauiVersion>9.0.120</MauiVersion>
+    <MauiVersion>10.0.80</MauiVersion>
     <SingleProject>true</SingleProject>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
 
     <!-- Display name -->
     <ApplicationTitle>Maps Demo</ApplicationTitle>
@@ -49,7 +47,7 @@
   <!-- Android build properties -->
   <PropertyGroup Condition="$(TargetFramework.Contains('-android'))">
     <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion> <!-- android:minSdkVersion -->
-    <!--<TargetPlatformVersion>35</TargetPlatformVersion>  android:targetSdkVersion -->
+    <TargetPlatformVersion>36</TargetPlatformVersion> <!-- android:targetSdkVersion -->
     <AndroidEnableMultiDex>true</AndroidEnableMultiDex>
     <UseInterpreter>false</UseInterpreter>
     <AndroidUseAapt2>true</AndroidUseAapt2>
@@ -98,17 +96,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Maui" Version="12.2.0" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
-    <PackageReference Include="HttpClient.Caching" Version="1.6.6" />
+    <PackageReference Include="CommunityToolkit.Maui" Version="14.2.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <PackageReference Include="Microsoft.Maui.Controls.Compatibility" Version="$(MauiVersion)" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="9.0.7" />
-    <PackageReference Include="NLog.Extensions.Logging" Version="5.5.0" />
-    <PackageReference Include="ObjectDumper.NET" Version="4.3.2" />
-    <PackageReference Include="Sentry.Maui" Version="5.16.1" />
-    <PackageReference Include="Superdev.Maui" Version="1.0.134" />
-    <PackageReference Include="ValueConverters.MAUI" Version="4.0.9-pre" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.10" />
+    <PackageReference Include="NLog.Extensions.Logging" Version="6.1.4" />
+    <PackageReference Include="ObjectDumper.NET" Version="4.4.13-pre" />
+    <PackageReference Include="Sentry.Maui" Version="6.7.0" />
+    <PackageReference Include="Superdev.Maui" Version="1.2.49-pre" />
+    <PackageReference Include="ValueConverters.MAUI" Version="4.2.8-pre" />
   </ItemGroup>
 
   <ItemGroup>

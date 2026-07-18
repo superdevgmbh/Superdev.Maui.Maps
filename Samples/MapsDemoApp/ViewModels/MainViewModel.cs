@@ -1,7 +1,7 @@
 ﻿using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Superdev.Maui.Services;
+using Superdev.Maui.Navigation;
 using Microsoft.Extensions.Logging;
 
 namespace MapsDemoApp.ViewModels
