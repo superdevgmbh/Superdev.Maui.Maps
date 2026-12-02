@@ -38,6 +38,7 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
             [nameof(IMap.Elements)] = MapElements,
             [nameof(Map.SelectedItem)] = MapSelectedItem,
             [nameof(Map.IsReadonly)] = MapIsReadonly,
+            [nameof(Map.PaddingAdjustmentBehavior)] = MapPaddingAdjustmentBehavior,
         };
 
         public static CommandMapper<Map, MapHandler> CommandMapper = new(ViewHandler.ViewCommandMapper)
@@ -390,6 +391,26 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
             }
 
             mkMapView.IsReadonly = map.IsReadonly;
+        }
+
+        /// <summary>
+        /// Applies <see cref="Map.PaddingAdjustmentBehavior" />. MapKit places the Apple logo and the legal notice inside
+        /// the map's layout margins, which UIKit insets by the safe area (home indicator) unless this is turned off.
+        /// </summary>
+        private static void MapPaddingAdjustmentBehavior(MapHandler handler, Map map)
+        {
+            if (handler.PlatformView is not MapView mapView ||
+                mapView.Map is not MauiMKMapView mkMapView)
+            {
+                return;
+            }
+
+            var automatic = map.PaddingAdjustmentBehavior == PaddingAdjustmentBehavior.Automatic;
+            mkMapView.InsetsLayoutMarginsFromSafeArea = automatic;
+            if (!automatic)
+            {
+                mkMapView.LayoutMargins = UIEdgeInsets.Zero;
+            }
         }
 
         public static void MapMoveToRegion(MapHandler handler, IMap map, object? arg)
