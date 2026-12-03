@@ -4,6 +4,7 @@ using System.Windows.Input;
 using Android.Gms.Maps;
 using Android.Gms.Maps.Model;
 using Android.OS;
+using AndroidX.Core.View;
 using Java.Lang;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.Controls.Maps;
@@ -43,6 +44,7 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
             [nameof(Map.Pins)] = MapPins,
             [nameof(IMap.Elements)] = MapElements,
             [nameof(Map.SelectedItem)] = MapSelectedItem,
+            [nameof(Map.PaddingAdjustmentBehavior)] = MapPaddingAdjustmentBehavior,
         };
 
         public static CommandMapper<Map, MapHandler> CommandMapper = new(ViewHandler.ViewCommandMapper)
@@ -64,6 +66,7 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
         private List<APolyline>? polylines;
         private List<APolygon>? polygons;
         private List<ACircle>? circles;
+        private int bottomPadding;
 
         public GoogleMap? GoogleMap { get; private set; }
 
@@ -123,6 +126,7 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
             }
 
             this.mapCallbackHandler = null;
+            this.bottomPadding = 0;
 
             ImageCache.Clear();
         }
@@ -362,6 +366,52 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
             map.UpdatePinIsSelected();
         }
 
+        private static void MapPaddingAdjustmentBehavior(MapHandler mapHandler, Map map)
+        {
+            mapHandler.UpdatePadding();
+        }
+
+        /// <summary>
+        /// Applies <see cref="Map.PaddingAdjustmentBehavior" />: the part of the map which lies under the bottom system bar
+        /// becomes map padding, which moves the Google logo, the map buttons and the camera target above the bar.
+        /// </summary>
+        private void UpdatePadding()
+        {
+            if (this.GoogleMap is not GoogleMap googleMap || this.PlatformView is not MapView mapView || this.VirtualView is not Map map)
+            {
+                return;
+            }
+
+            var bottom = map.PaddingAdjustmentBehavior == PaddingAdjustmentBehavior.Automatic
+                ? GetBottomSystemBarOverlap(mapView)
+                : 0;
+
+            if (bottom != this.bottomPadding)
+            {
+                this.bottomPadding = bottom;
+                googleMap.SetPadding(0, 0, 0, bottom);
+            }
+        }
+
+        /// <summary>
+        /// Gets the height of the part of <paramref name="view" /> which lies under the bottom system bar.
+        /// </summary>
+        private static int GetBottomSystemBarOverlap(AView view)
+        {
+            var insets = ViewCompat.GetRootWindowInsets(view)?.GetInsets(WindowInsetsCompat.Type.SystemBars());
+            if (insets == null || view.RootView is not AView rootView)
+            {
+                return 0;
+            }
+
+            var location = new int[2];
+            view.GetLocationInWindow(location);
+            var viewBottom = location[1] + view.Height;
+            var barTop = rootView.Height - insets.Bottom;
+
+            return Math.Max(0, viewBottom - barTop);
+        }
+
         private void OnMapReady(GoogleMap? googleMap)
         {
             if (googleMap == null)
@@ -389,6 +439,7 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
                 googleMap.UpdateIsZoomEnabled(map);
             }
 
+            this.UpdatePadding();
             this.InitialUpdate();
         }
 
@@ -435,6 +486,7 @@ namespace Superdev.Maui.Maps.Platforms.Handlers
 
         private void MapViewLayoutChange(object? sender, AView.LayoutChangeEventArgs e)
         {
+            this.UpdatePadding();
             this.InitialUpdate();
         }
 

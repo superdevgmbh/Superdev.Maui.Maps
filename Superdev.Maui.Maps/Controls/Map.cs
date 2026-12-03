@@ -150,6 +150,22 @@ namespace Superdev.Maui.Maps.Controls
             set => this.SetValue(MapTypeProperty, value);
         }
 
+        public static readonly BindableProperty PaddingAdjustmentBehaviorProperty = BindableProperty.Create(
+            nameof(PaddingAdjustmentBehavior),
+            typeof(PaddingAdjustmentBehavior),
+            typeof(Map),
+            PaddingAdjustmentBehavior.Automatic);
+
+        /// <summary>
+        /// Gets or sets how the map keeps its own controls clear of the bottom system bar when it extends under it,
+        /// e.g. on an edge-to-edge page. Default value is <see cref="Maps.PaddingAdjustmentBehavior.Automatic"/>.
+        /// </summary>
+        public PaddingAdjustmentBehavior PaddingAdjustmentBehavior
+        {
+            get => (PaddingAdjustmentBehavior)this.GetValue(PaddingAdjustmentBehaviorProperty);
+            set => this.SetValue(PaddingAdjustmentBehaviorProperty, value);
+        }
+
         public static readonly BindableProperty IsReadonlyProperty =
             BindableProperty.Create(
                 nameof(IsReadonly),
